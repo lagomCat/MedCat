@@ -2,157 +2,216 @@
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rootView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:background="@color/gentian_blue"
-    android:id="@+id/rootView">
+    android:background="@color/app_bg"
+    android:fitsSystemWindows="true">
 
     <LinearLayout
-        android:id="@+id/linearLayout"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:id="@+id/topBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@color/app_header_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
-            android:id="@+id/textViewHeadingSearch1"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/very_dark_green"
-            android:padding="5dp"
-            android:text=""
-            android:textAlignment="textStart"
-            android:textColor="@color/white"
-            android:textSize="5sp"
+        <ImageButton
+            android:id="@+id/myButtonBack"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back_button"
+            android:src="@drawable/ic_arrow_back"
             android:visibility="gone"
+            app:tint="@color/text_primary"
             tools:visibility="visible" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/textViewSearchModeLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/search_label_quick"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/textViewActiveField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/accent_teal_light"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                tools:text="Торговое наименование" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/searchContainer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_search_box"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/topBar">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_search"
+            app:tint="@color/text_secondary" />
 
         <EditText
             android:id="@+id/editTextInputSearch"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_weight="1"
             android:autofillHints=""
+            android:background="@null"
+            android:hint="@string/search_hint_name_owner"
+            android:imeOptions="actionSearch"
             android:inputType="textNoSuggestions"
-            android:padding="10dp"
+            android:paddingStart="10dp"
+            android:paddingTop="11dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="11dp"
+            android:singleLine="true"
             android:text=""
             android:textAlignment="viewStart"
-            android:textColor="@color/white"
-            android:textColorHint="@color/translucent_white_80"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_hint"
             android:textCursorDrawable="@drawable/custom_cursor"
-            android:textSize="24sp"
-            android:visibility="gone"
-            tools:hint="Поисковый запрос: "
-            tools:ignore="LabelFor,RtlSymmetry"
-            tools:visibility="visible" />
+            android:textSize="17sp"
+            tools:ignore="LabelFor" />
 
+        <ImageButton
+            android:id="@+id/buttonClearSearch"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/clear_search"
+            android:src="@drawable/ic_close"
+            android:visibility="gone"
+            app:tint="@color/text_secondary"
+            tools:visibility="visible" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/subHeaderContainer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/searchContainer">
 
         <TextView
             android:id="@+id/textViewHeadingList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:background="@color/blue"
-            android:padding="5dp"
-            android:text="@string/title_heading_list"
-            android:textAlignment="center"
-            android:textColor="@color/white"
-            android:textSize="24sp"
-            android:visibility="visible"
-            tools:visibility="visible" />
+            android:letterSpacing="0.04"
+            android:paddingStart="14dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="4dp"
+            android:text="@string/choose_other_field"
+            android:textAllCaps="true"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/textViewNumberOfFound"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:background="@color/very_dark_green"
-            android:paddingStart="5dp"
-            android:paddingTop="5dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="5dp"
-            android:text=""
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="4dp"
             android:textAlignment="textEnd"
-            android:textColor="@color/translucent_white_80"
-            android:textSize="11sp"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
             android:visibility="gone"
-            tools:visibility="visible" />
+            tools:text="Найдено: 12"
+            tools:visibility="gone" />
+    </FrameLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recycleViewHeadings"
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycleViewHeadings"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:paddingTop="2dp"
+        android:paddingBottom="8dp"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        app:layout_constraintBottom_toTopOf="@+id/bottomBar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/subHeaderContainer"
+        tools:listitem="@layout/activity_heading_item" />
+
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <TextView
+            android:id="@+id/textViewNetworkStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="19dp"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:listitem="@layout/activity_heading_item" />
+            android:background="@color/app_header_bg"
+            android:paddingStart="12dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="7dp"
+            android:text=""
+            android:textAlignment="center"
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            tools:text="База данных актуальна" />
 
-
+        <TextView
+            android:id="@+id/textViewHeadingSearch2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/app_header_bg"
+            android:paddingStart="14dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="4dp"
+            android:text="@string/application_version"
+            android:textAlignment="textStart"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/textViewQuotes"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="150dp"
-        android:layout_marginEnd="8dp"
-        android:fontFamily="@font/greatvibesregular"
-        android:padding="5dp"
-        android:text=""
-        android:textColor="@color/white"
-        android:textSize="24sp"
-        android:visibility="visible"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="@+id/linearLayout"
-        app:layout_constraintTop_toTopOf="@+id/linearLayout"
-        tools:text="Интуитивное знание — это самосуществующий образ сознания, отличный от интеллектуального или чувственного. В то время как восприятие сообщает нам о внешних свойствах объекта, а интеллект распознаёт закон, в котором объект предстаёт как частный случай более общего явления, интуиция даёт представление о глубине, значении, характере объекта. Радхакришнан."
-        tools:visibility="gone" />
-
-
-    <TextView
-        android:id="@+id/textViewNetworkStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/red"
-        android:text=""
-        android:textAlignment="center"
-        android:textColor="@color/white"
-        android:textSize="12sp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toTopOf="@+id/textViewHeadingSearch2"
-        app:layout_constraintEnd_toEndOf="@+id/linearLayout"
-        app:layout_constraintStart_toStartOf="@+id/linearLayout"
-        tools:visibility="visible" />
-
-    <TextView
-        android:id="@+id/textViewHeadingSearch2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/very_dark_green"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
-        android:text="@string/application_version"
-        android:textAlignment="textStart"
-        android:textColor="@color/white"
-        android:textSize="8sp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@+id/linearLayout"
-        app:layout_constraintEnd_toEndOf="@+id/linearLayout"
-        app:layout_constraintStart_toStartOf="@+id/linearLayout"
-        tools:ignore="RtlSymmetry"
-        tools:visibility="visible" />
-
-    <Button
-        android:id="@+id/myButtonBack"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="8dp"
-        android:text="@string/back_button"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/textViewHeadingSearch2"
-        app:layout_constraintEnd_toEndOf="@+id/linearLayout"
-        tools:visibility="visible" />
-
-
 </androidx.constraintlayout.widget.ConstraintLayout>
-

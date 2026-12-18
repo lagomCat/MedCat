@@ -16,6 +16,19 @@
     <color name="gentian_blue">#0B374C</color> <!-- <Бэкграунд резульатов расчетов полной информации о товаре> -->
     <color name="light_sienna">#E08C00</color> <!-- <Бэкграунд процесса обновления> -->
 
+    <!-- Единая графитово-синяя и бирюзовая палитра -->
+    <color name="app_bg">#0F1B26</color>
+    <color name="app_header_bg">#132433</color>
+    <color name="surface_card">#172A3A</color>
+    <color name="surface_elevated">#1D3548</color>
+    <color name="surface_card_pressed">#26465E</color>
+    <color name="surface_stroke">#2B4A62</color>
+    <color name="accent_teal">#14968C</color>
+    <color name="accent_teal_light">#5EEAD4</color>
+    <color name="text_primary">#F1F5F9</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_hint">#7C95AA</color>
+
 
 
     <!-- Другие цвета -->

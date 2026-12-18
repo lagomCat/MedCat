@@ -4,7 +4,6 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,10 +14,11 @@ import android.text.TextWatcher;
 import android.util.Log;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
@@ -34,7 +34,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class HeadingsList extends AppCompatActivity {
-    //Инициализация таблицы:
 
     private static final String SQL_ID1 = "internationalName",       COLUMN_HEADING1 = "Международное наименование";
     private static final String SQL_ID2 = "tradeName",               COLUMN_HEADING2 = "Торговое наименование";
@@ -49,30 +48,31 @@ public class HeadingsList extends AppCompatActivity {
     private static final String SQL_ID11 = "barcode",                COLUMN_HEADING11 = "Штрихкод (EAN13)";
     private static final String SQL_ID12 = "effectiveDate",          COLUMN_HEADING12 = "Дата вступления в силу";
 
-
     private HeadingsListAdapter headingsListAdapter;
     private RecyclerView recycleViewHeadings;
     private TextView textViewHeadingList;
     private EditText editTextInputSearch;
-    private final ArrayList<ColumnHeadingItem> columnHeadingItems = new ArrayList<>();
-    private Button myButtonBack;
+    private ImageButton buttonClearSearch;
+    private ImageButton myButtonBack;
+    private TextView textViewSearchModeLabel;
+    private TextView textViewActiveField;
     private TextView textViewNumberOfFound;
-//    private TextView textViewQuotes;
-    private TextView textViewHeadingSearch1;
     private TextView textViewHeadingSearch2;
     private TextView textViewNetworkStatus;
+
+    private final ArrayList<ColumnHeadingItem> columnHeadingItems = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SearchResultAdapter searchResultAdapter;
     private Runnable searchRunnable;
     private static final long SEARCH_DELAY = 500; // Задержка для поискового запроса в мс
+
     private DatabaseInfoViewModel viewModelInfoDB;
     private HeadingsListViewModel viewModelHeadings;
-    private static boolean isHeadingsListAdapter = true; //Флаг адаптера заголовков таблицы
 
-
-
-
-
+    private boolean isSearchMode = false;
+    private ColumnHeadingItem currentSearchColumn;
+    private OnBackPressedCallback backPressedCallback;
+    private boolean isProgrammaticTextChange = false;
 
     private final String[] sqlIds = {
         SQL_ID1,
@@ -108,167 +108,302 @@ public class HeadingsList extends AppCompatActivity {
         recycleViewHeadings = findViewById(R.id.recycleViewHeadings);
         textViewHeadingList = findViewById(R.id.textViewHeadingList);
         editTextInputSearch = findViewById(R.id.editTextInputSearch);
+        buttonClearSearch = findViewById(R.id.buttonClearSearch);
         myButtonBack = findViewById(R.id.myButtonBack);
+        textViewSearchModeLabel = findViewById(R.id.textViewSearchModeLabel);
+        textViewActiveField = findViewById(R.id.textViewActiveField);
         textViewNumberOfFound = findViewById(R.id.textViewNumberOfFound);
-//        textViewQuotes = findViewById(R.id.textViewQuotes);
-        textViewHeadingSearch1 = findViewById(R.id.textViewHeadingSearch1);
         textViewHeadingSearch2 = findViewById(R.id.textViewHeadingSearch2);
         textViewNetworkStatus = findViewById(R.id.textViewNetworkStatus);
-
     }
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_headings_list);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        //Создаем через ViewModelProvaider, чтобы вьюмодель не уничтожалась при уничтожениии активити
+
         viewModelInfoDB = new ViewModelProvider(this).get(DatabaseInfoViewModel.class);
         viewModelHeadings = new ViewModelProvider(this).get(HeadingsListViewModel.class);
         initView();
-        //Запрашиваем разрешение для уведомлений Foreground
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { // Android 13+
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this,
                         new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                        1); // 1 — код запроса
+                        1);
             }
         }
-        searchResultAdapter= new SearchResultAdapter();
-        headingsListAdapter = new HeadingsListAdapter();
-        //Случайные цитаты (отключил)
-//        QuotesCollection.loadQuotes(this);
-        addTextToHeadings();
-        //Необходимо было, когда файл базы данных обновлялся вручную при сборке apk
-//        repairDatabase();
-        Log.d("isHeadingsListAdapter", "isHeadingsListAdapter = " + isHeadingsListAdapter);
-        if(isHeadingsListAdapter) {
-            showHeadings();
-        } else {
-            //Один хнер этот элемент уже скрыт, создадим не null на всякий случай
-            ColumnHeadingItem columnHeadingItem = new ColumnHeadingItem();
-            showAfterClickToHeading(columnHeadingItem);
-        }
 
-        //Пока убрал. Разрешение запрашивается. Но по факту не сохраняется. Надо вручную разрешать в настройках андроида.
-//        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-//        intent.setData(Uri.parse("package:" + getPackageName()));
-//        startActivity(intent);
+        searchResultAdapter = new SearchResultAdapter();
+        headingsListAdapter = new HeadingsListAdapter();
+
+        addTextToHeadings();
+        currentSearchColumn = getDefaultSearchColumn();
+
+        setupBackNavigation();
+        setupSearchListeners();
+
         setTextView(viewModelInfoDB);
 
-
-        //Подписка на корректность листа Excel
         viewModelHeadings.getIsCorrectSheetNameLD().observe(this, isCorrectSheetNameLD -> {
-            Log.d("myLiveData4", "onChanged(Boolean isCorrectSheetName) = " + isCorrectSheetNameLD);
             if (!isCorrectSheetNameLD) {
                 textViewNetworkStatus.setText(R.string.file_error);
                 textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.red, getTheme()));
             }
         });
 
-
         viewModelInfoDB.getIsUpdateInProgressLD().observe(this, isUpdateInProgressLD -> {
-            Log.d("myLiveData4", "onChanged(Boolean isCorrectSheetName) = " + isUpdateInProgressLD);
             if (isUpdateInProgressLD) {
                 textViewNetworkStatus.setText(R.string.update_in_progress);
                 textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.light_sienna, getTheme()));
-            } else setTextView(viewModelInfoDB);
+            } else {
+                setTextView(viewModelInfoDB);
+            }
         });
 
         viewModelInfoDB.isSuccessfulUpdateLD().observe(this, isSuccessfulUpdateLD -> {
-            Log.d("myLiveData5", "onChanged(Boolean isCorrectSheetName) = " + isSuccessfulUpdateLD);
             if (isSuccessfulUpdateLD) {
                 textViewNetworkStatus.setText(R.string.good_database);
                 textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.green, getTheme()));
-            } else setTextView(viewModelInfoDB);
+            } else {
+                setTextView(viewModelInfoDB);
+            }
         });
 
-        //Подписка на результаты поиска
         viewModelHeadings.getSearchResultItemsLD().observe(this, searchResultItemsLD -> {
-            searchResultAdapter.setSearchResults(searchResultItemsLD);
-            recycleViewHeadings.setAdapter(searchResultAdapter);
-            isHeadingsListAdapter = false;
-            int countSearch = searchResultItemsLD.size();
-            textViewNumberOfFound.setText("Найдено: " + countSearch);
-            textViewNumberOfFound.setVisibility(View.VISIBLE);
+            if (isSearchMode) {
+                searchResultAdapter.setSearchResults(searchResultItemsLD);
+                recycleViewHeadings.setAdapter(searchResultAdapter);
+                int countSearch = searchResultItemsLD.size();
+                textViewNumberOfFound.setText(getString(R.string.found_count, countSearch));
+                textViewNumberOfFound.setVisibility(View.VISIBLE);
+            }
         });
 
-        //Код, который выполняется при клике на заголовке столбца бла бла бла
-        headingsListAdapter.setOnHeadingsClickListener(this::showAfterClickToHeading);
+        headingsListAdapter.setOnHeadingsClickListener(columnHeadingItem -> {
+            switchToSearchField(columnHeadingItem, true);
+        });
 
-        //Код, который вызывается при клике на элементе поиска
         searchResultAdapter.setOnSearchResultClickListener(searchResultItem -> {
             int id = searchResultItem.getIdMedicinalProduct();
             Intent intent = InformationPanelActivity.newIntent(HeadingsList.this, id);
             startActivity(intent);
         });
 
-        //Метод, который вызывается при клике на TextView "Статус базы данных"
-        textViewNetworkStatus.setOnClickListener(new View.OnClickListener() {
-            final AppPreferences appPreferences = AppPreferences.getInstance(HeadingsList.this);
-            @Override
-            public void onClick(View v) {
-                appPreferences.setAutoUpdate(false);//Ручной вход на экран обновления
-                Intent intent = DatabaseInfo.newIntent(HeadingsList.this);
-                // Добавляем флаг, чтобы активити доставалась из стека, если уже создана, а не
-                //создавалась новая
-                intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-                startActivity(intent);
-                finish();
+        textViewNetworkStatus.setOnClickListener(v -> {
+            AppPreferences appPreferences = AppPreferences.getInstance(HeadingsList.this);
+            appPreferences.setAutoUpdate(false);
+            Intent intent = DatabaseInfo.newIntent(HeadingsList.this);
+            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(intent);
+            finish();
+        });
+
+        showHeadings();
+    }
+
+    private ColumnHeadingItem getDefaultSearchColumn() {
+        for (ColumnHeadingItem item : columnHeadingItems) {
+            if (SQL_ID2.equals(item.getSqlId())) {
+                return item;
             }
+        }
+        return columnHeadingItems.isEmpty() ? new ColumnHeadingItem(COLUMN_HEADING2, SQL_ID2) : columnHeadingItems.get(0);
+    }
+
+    private void setupBackNavigation() {
+        backPressedCallback = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                showHeadings();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, backPressedCallback);
+
+        myButtonBack.setOnClickListener(v -> showHeadings());
+    }
+
+    private void setupSearchListeners() {
+        buttonClearSearch.setOnClickListener(v -> {
+            clearSearchInput();
+            if (isSearchMode) {
+                searchResultAdapter.setSearchResults(new ArrayList<>());
+                textViewNumberOfFound.setText(getString(R.string.found_count, 0));
+            }
+        });
+
+        editTextInputSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (isProgrammaticTextChange) {
+                    return;
+                }
+
+                String text = s != null ? s.toString() : "";
+                buttonClearSearch.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+
+                if (searchRunnable != null) {
+                    handler.removeCallbacks(searchRunnable);
+                }
+
+                if (!text.trim().isEmpty() && !isSearchMode) {
+                    activateSearchMode(false);
+                }
+
+                searchRunnable = () -> {
+                    String raw = editTextInputSearch.getText().toString();
+                    String trimmed = raw.trim();
+                    if (!trimmed.isEmpty()) {
+                        String cleaned = raw.replaceAll("^\\s+", "").replaceAll("\\s{2,}", " ");
+                        String sqlId = currentSearchColumn != null ? currentSearchColumn.getSqlId() : SQL_ID2;
+                        viewModelHeadings.showResultsList(cleaned, sqlId);
+                    } else if (isSearchMode) {
+                        searchResultAdapter.setSearchResults(new ArrayList<>());
+                        textViewNumberOfFound.setText(getString(R.string.found_count, 0));
+                    }
+                };
+                handler.postDelayed(searchRunnable, SEARCH_DELAY);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) { }
         });
     }
 
+    private void clearSearchInput() {
+        isProgrammaticTextChange = true;
+        editTextInputSearch.setText("");
+        isProgrammaticTextChange = false;
+        buttonClearSearch.setVisibility(View.GONE);
+    }
 
-    // Метод для отображения заголовков
+    private void switchToSearchField(ColumnHeadingItem columnHeadingItem, boolean focusInput) {
+        currentSearchColumn = columnHeadingItem;
+        clearSearchInput();
+        activateSearchMode(focusInput);
+    }
+
+    private void activateSearchMode(boolean requestInputFocus) {
+        isSearchMode = true;
+        backPressedCallback.setEnabled(true);
+
+        myButtonBack.setVisibility(View.VISIBLE);
+        textViewSearchModeLabel.setText(R.string.search_label_active);
+        textViewActiveField.setText(currentSearchColumn != null ? currentSearchColumn.getTextHeading() : COLUMN_HEADING2);
+
+        updateSearchHint();
+
+        textViewHeadingList.setVisibility(View.GONE);
+        textViewNumberOfFound.setVisibility(View.VISIBLE);
+        textViewNumberOfFound.setText(getString(R.string.found_count, 0));
+
+        searchResultAdapter.setSearchResults(new ArrayList<>());
+        recycleViewHeadings.setAdapter(searchResultAdapter);
+
+        if (requestInputFocus) {
+            editTextInputSearch.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(editTextInputSearch, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }
+    }
+
     private void showHeadings() {
+        isSearchMode = false;
+        backPressedCallback.setEnabled(false);
+
+        hideKeyboard();
+        clearSearchInput();
+
+        myButtonBack.setVisibility(View.GONE);
+        textViewSearchModeLabel.setText(R.string.search_label_quick);
+        textViewActiveField.setText(currentSearchColumn != null ? currentSearchColumn.getTextHeading() : COLUMN_HEADING2);
+        updateSearchHint();
+
+        textViewHeadingList.setVisibility(View.VISIBLE);
+        textViewNumberOfFound.setVisibility(View.GONE);
+
         headingsListAdapter.setHeadingTables(columnHeadingItems);
-        //Указываем RecycleView, какой адаптер использовать
         recycleViewHeadings.setAdapter(headingsListAdapter);
-        isHeadingsListAdapter = true;
-        //Сообщаем, каким образом отображать элементы (вертикально, гориз, сеткой), указали в макете
         recycleViewHeadings.setLayoutManager(new LinearLayoutManager(this));
+    }
+
+    private void updateSearchHint() {
+        if (currentSearchColumn != null &&
+                (Objects.equals(currentSearchColumn.getSqlId(), SQL_ID1) ||
+                 Objects.equals(currentSearchColumn.getSqlId(), SQL_ID2))) {
+            editTextInputSearch.setHint(R.string.search_hint_name_owner);
+        } else {
+            editTextInputSearch.setHint(R.string.search_hint_default);
+        }
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        View view = getCurrentFocus();
+        if (imm != null && view != null) {
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        }
     }
 
     public static Intent newIntent(Context context) {
         return new Intent(context, HeadingsList.class);
     }
 
-
-    //Метод для создания коллекции заголовков
-    private void addTextToHeadings(){
+    private void addTextToHeadings() {
+        columnHeadingItems.clear();
         for (int i = 0; i < sqlIds.length; i++) {
             ColumnHeadingItem columnHeadingItem = new ColumnHeadingItem(textHeadings[i], sqlIds[i]);
             columnHeadingItems.add(columnHeadingItem);
         }
     }
-//      Пока убрал. В данной реализации бесполезн, так как помимо InputView надо еще сохранять коллекцию
-//    с результатами поиска, флаг подключенного адаптера перед переворотом экрана... Чтобы сохранить коллекцию результатов поиска,
-//    нужно в SearhResultItem подключать интерфейс Parceble
+
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putInt("editTextVisibility", editTextInputSearch.getVisibility());
-        outState.putBoolean("isHeadingsListAdapter", isHeadingsListAdapter);
+        outState.putBoolean("isSearchMode", isSearchMode);
+        if (currentSearchColumn != null) {
+            outState.putString("currentSqlId", currentSearchColumn.getSqlId());
+            outState.putString("currentHeadingText", currentSearchColumn.getTextHeading());
+        }
+        outState.putString("currentQuery", editTextInputSearch.getText().toString());
     }
 
     @Override
     protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
         super.onRestoreInstanceState(savedInstanceState);
-        int visibility = savedInstanceState.getInt("editTextVisibility", View.GONE);
-        editTextInputSearch.setVisibility(visibility);
-        isHeadingsListAdapter = savedInstanceState.getBoolean("isHeadingsListAdapter", true);
+        boolean restoredSearchMode = savedInstanceState.getBoolean("isSearchMode", false);
+        String sqlId = savedInstanceState.getString("currentSqlId", SQL_ID2);
+        String headingText = savedInstanceState.getString("currentHeadingText", COLUMN_HEADING2);
+        currentSearchColumn = new ColumnHeadingItem(headingText, sqlId);
+
+        String savedQuery = savedInstanceState.getString("currentQuery", "");
+        if (restoredSearchMode || !savedQuery.isEmpty()) {
+            activateSearchMode(false);
+            if (!savedQuery.isEmpty()) {
+                isProgrammaticTextChange = true;
+                editTextInputSearch.setText(savedQuery);
+                editTextInputSearch.setSelection(savedQuery.length());
+                isProgrammaticTextChange = false;
+                buttonClearSearch.setVisibility(View.VISIBLE);
+                viewModelHeadings.showResultsList(savedQuery.trim(), sqlId);
+            }
+        } else {
+            showHeadings();
+        }
     }
 
-
-    //Метод для проверки доступности сервера, файла и актуальности базы данных
     private void setTextView(DatabaseInfoViewModel viewModel) {
         ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r);
-            thread.setPriority(Thread.MAX_PRIORITY); // Java-приоритет
-            android.os.Process.setThreadPriority(Process.THREAD_PRIORITY_FOREGROUND); // Android-приоритет
+            thread.setPriority(Thread.MAX_PRIORITY);
+            Process.setThreadPriority(Process.THREAD_PRIORITY_FOREGROUND);
             return thread;
         });
         ExportData exportData = ExportData.getInstance(getApplication());
@@ -277,10 +412,6 @@ public class HeadingsList extends AppCompatActivity {
         executor.execute(() -> {
             viewModel.checkDatabaseRelevance();
             handler.post(() -> {
-                Log.d("Флаги", "isDatabaseOutdated = " + appPreferences.isDatabaseOutdated() +
-                        "\nisUpdateProgress = " + exportData.isUpdateProgress() + "\nisFileError = " + appPreferences.isFileError() +
-                        "\nisCorrectSheetName = " + appPreferences.isCorrectSheetName());
-                //Если установлен флаг недоступности сервера
                 if (fileDownloader.getServerError()) {
                     textViewNetworkStatus.setText(R.string.server_error);
                     textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.black, getTheme()));
@@ -290,15 +421,9 @@ public class HeadingsList extends AppCompatActivity {
                 } else if (appPreferences.isDatabaseOutdated() && !exportData.isUpdateProgress()) {
                     textViewNetworkStatus.setText(R.string.database_out_date);
                     textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.red, getTheme()));
-                    appPreferences.setAutoUpdate(true);//Устанавливаем флаг автоматического обновления базы
-                    viewModel.setSuccessfulUpdateDB(false);//Сбрасываем флаг успешного обновления базы//
-//
-                    viewModel.startExportDataService(HeadingsList.this);//Запускаем обновление базы в фоне
-
-                    //Переход на страницу обновления базы данных
-//                             Intent intent = DatabaseInfo.newIntent(HeadingsList.this);
-//                             startActivity(intent);
-//                             finish();
+                    appPreferences.setAutoUpdate(true);
+                    viewModel.setSuccessfulUpdateDB(false);
+                    viewModel.startExportDataService(HeadingsList.this);
                 } else if (exportData.isUpdateProgress() && appPreferences.isCorrectSheetName()) {
                     textViewNetworkStatus.setText(R.string.update_in_progress);
                     textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.light_sienna, getTheme()));
@@ -313,55 +438,6 @@ public class HeadingsList extends AppCompatActivity {
         });
     }
 
-//     //Метод для форматирования базы данных, если файл .db обновился
-//     private void repairDatabase () {
-//         //Если файл базы данных изменился, заменяем в базе данных запятые точками, удаляем пробелы
-//        AppPreferences appPreferences = AppPreferences.getInstance(context);
-//         long currentModified;
-//         //Если первый старт приложения, и файл базы данных еще не создавался
-//
-//         File dbFile = getDatabasePath("medicaments.db");
-//         currentModified = dbFile.lastModified();
-//         //Проверка флага первого запуска приложения
-//         if(appPreferences.isFirstStart()) {
-//             Log.d("ТОЧКА13", "Это первый старт приложения!");
-//             //Сброс флага первого старта
-//             appPreferences.resetFirstStart(false);
-//             /*
-//             При первом старте просто задаем дату последнего изменения файла базы данных
-//             больше нуля, чтобы сработал метод по удалению пробелов и запятых (так как дата последнего
-//             изменения базы данных в настройках приложения при первом запуске всегда будет равна нулю
-//             Это избавляется нас от необходиомсти инициализировать базу. Без инициализации базы еще не будет
-//             создана копия базы данных, с которой будет работать приложение. Следовательно, метод сравнения
-//             даты изменения файла не сработает. А при следующих запусках уже будет создан файл рабочей
-//             копии базы данных, и уже будут храниться параметры в файле настроек приложения. Поэтому
-//             дальше будем форматировать базу при обновлении файлика базы.
-//              */
-//             currentModified = 1;
-//         }
-//         Log.d("ТОЧКА11", "Дата изменения файла базы данных: " + currentModified);
-//         long lastModified = appPreferences.getLastModifiedDbFile();
-//         Log.d("ТОЧКА12", "Дата последнего обновления базы данных: " + lastModified);
-//         if (lastModified < currentModified){
-//             long finalCurrentModified = currentModified;
-//             Thread thread2 = new Thread(new Runnable() {
-//                 @Override
-//                 public void run() {
-//                     //Сохраняем новое значение даты изменения файла в настройках приложения
-//                     database.medicamentsDao().repairDatabase();
-//                     appPreferences.setLastModifiedDbFile(finalCurrentModified);
-//                 }
-//             });
-//             thread2.start();
-//         }
-//     }
-
-//     protected void onResume() {
-//        super.onResume();
-//         Зачем-то, не помню, зачем...
-//        checkDatabaseRelevance();
-//     }
-
     @Override
     public void onRequestPermissionsResult(int requestCode,
                                            @NonNull String[] permissions,
@@ -375,80 +451,4 @@ public class HeadingsList extends AppCompatActivity {
             }
         }
     }
-
-    private void showAfterClickToHeading(ColumnHeadingItem columnHeadingItemOnClick){
-        columnHeadingItems.removeIf(item -> item != columnHeadingItemOnClick);
-        isHeadingsListAdapter = false;
-        textViewNetworkStatus.setVisibility(View.GONE);
-        textViewHeadingSearch1.setVisibility(View.VISIBLE);
-        textViewHeadingSearch2.setVisibility(View.VISIBLE);
-        editTextInputSearch.setVisibility(View.VISIBLE);
-        editTextInputSearch.setBackgroundColor(Color.argb(100, 0, 0, 0));
-        //Курсор в поле ввода поискового запроса
-        editTextInputSearch.requestFocus();
-        // Показать клавиатуру
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.showSoftInput(editTextInputSearch, InputMethodManager.SHOW_IMPLICIT);
-        }
-        textViewHeadingList.setVisibility(View.GONE);
-        myButtonBack.setVisibility(View.VISIBLE);
-        //Отключил по требованию пользователя
-//                String quote = QuotesCollection.getRandomQuote();//Прилетает случайная цитата
-//                textViewQuotes.setText(quote);
-//                //Анимация плавного появления
-//                Animation fadeIn = AnimationUtils.loadAnimation(HeadingsList.this, R.anim.fade_in);
-//                textViewQuotes.startAnimation(fadeIn);
-        if (Objects.equals(columnHeadingItemOnClick.getSqlId(), SQL_ID1) ||
-                Objects.equals(columnHeadingItemOnClick.getSqlId(), SQL_ID2)) {
-            editTextInputSearch.setHint("Наим. + Произв. через пробел");
-        }
-        editTextInputSearch.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                // Этот метод вызывается перед изменением текста
-            }
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                // Этот метод вызывается во время изменения текста
-                // Отменяем предыдущий Runnable, если он существует
-                if (searchRunnable != null) {
-                    handler.removeCallbacks(searchRunnable);
-                }
-                // Создаем новый Runnable для выполнения поиска
-                searchRunnable = () -> {
-                    String input = s.toString().trim();
-                    if (!input.isEmpty()) {
-//                                    textViewQuotes.setVisibility(View.GONE);
-                        String sqlId = columnHeadingItemOnClick.getSqlId();
-                        //Убираем все пробелы в начале введенной строки
-                        input = s.toString().replaceAll("^\\s+", "");
-                        //Убираем каждый второй пробел между символами
-                        input = input.replaceAll("\\s{2,}", " ");
-                        viewModelHeadings.showResultsList(input, sqlId);
-                    }
-                };
-                // Запланируем выполнение Runnable с задержкой, чтобы не запускалось слишком
-                //много фоновых потоков, работающих с базой, что приводит к непредсказуемому
-                //поведению программы при отправке получившейся коллекции результатов поиска
-                //в адаптер
-                handler.postDelayed(searchRunnable, SEARCH_DELAY);
-            }
-            @Override
-            public void afterTextChanged(Editable s) {
-                // Этот метод вызывается после изменения текста
-            }
-        });
-        //Метод, который вызывается при клике на кнопку "Назад"
-        myButtonBack.setOnClickListener(v -> {
-            finish();
-            startActivity(newIntent(HeadingsList.this));
-            isHeadingsListAdapter = true;
-        });
-    }
-
 }
-
-
-
-

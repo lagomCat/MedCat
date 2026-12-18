@@ -47,6 +47,13 @@
     <string name="new_rows">Количество строк в новой таблице: %1$d</string>
     <string name="incorrect_sheet">Не найден целевой лист в таблице Excel</string>
     <string name="permit_button">Разрешить работу в фоновом режиме</string>
+    <string name="search_label_quick">Быстрый поиск (или выберите поле ниже)</string>
+    <string name="search_label_active">Поиск по полю</string>
+    <string name="search_hint_name_owner">Наим. + Произв. через пробел</string>
+    <string name="search_hint_default">Введите запрос…</string>
+    <string name="clear_search">Очистить поиск</string>
+    <string name="choose_other_field">Поля для поиска</string>
+    <string name="found_count">Найдено: %1$d</string>
 
 
 </resources>
