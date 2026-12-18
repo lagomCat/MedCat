@@ -54,6 +54,20 @@
     <string name="clear_search">Очистить поиск</string>
     <string name="choose_other_field">Поля для поиска</string>
     <string name="found_count">Найдено: %1$d</string>
+    <string name="copy_name_barcode">Копировать название и штрихкод</string>
+    <string name="copied_toast">Скопировано: %1$s</string>
+    <string name="nothing_to_copy">Нет данных для копирования</string>
+    <string name="calc_markup_price_label">Цена с надбавкой без НДС</string>
+    <string name="calc_price_tax_label">Цена с надбавкой и НДС</string>
+    <string name="calc_tax_label">Сумма НДС</string>
+    <string name="calc_markup_label">Сумма надбавки</string>
+    <string name="price_rub_value">%1$s руб.</string>
+    <string name="database_info_title">Состояние базы данных</string>
+    <string name="battery_allowed">Фоновое обновление разрешено</string>
+    <string name="check_updates_button">Проверить обновления</string>
+    <string name="checking_updates">Проверка обновлений на сайте…</string>
+    <string name="update_not_needed">База данных актуальна, обновление не требуется.</string>
+    <string name="update_found_starting">Найдена новая версия базы. Запуск загрузки…</string>
 
 
 </resources>

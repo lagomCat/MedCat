@@ -30,6 +30,11 @@
     <color name="text_hint">#7C95AA</color>
     <color name="price_gold">#FBBF24</color>
     <color name="badge_bg">#1D3548</color>
+    <color name="success_green_bg">#132E23</color>
+    <color name="success_green_stroke">#2E7D32</color>
+    <color name="success_green_text">#86EFAC</color>
+    <color name="error_red_bg">#3B181C</color>
+    <color name="error_red_stroke">#DC2626</color>
 
 
 

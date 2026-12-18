@@ -1,6 +1,8 @@
 package com.bayandin.medicamentstateregister;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -13,6 +15,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -20,7 +23,6 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.Locale;
-
 
 public class InformationPanelActivity extends AppCompatActivity {
 
@@ -46,14 +48,14 @@ public class InformationPanelActivity extends AppCompatActivity {
 
     private Button buttonChangeMarkup;
     private Button buttonResetMarkup;
+    private ImageButton buttonCopyInfo;
     private EditText editTextChangeMark;
     private ScrollView scrollViewFullInfo;
 
-    private static Double price;  //Переменная для хранения стоимости препарата
+    private static Double price;
 
     private MedicinalProduct medicinalProduct;
     private final Handler handler = new Handler(Looper.getMainLooper());
-
 
     private void initView() {
         textView1 = findViewById(R.id.textView1);
@@ -76,6 +78,7 @@ public class InformationPanelActivity extends AppCompatActivity {
 
         buttonChangeMarkup = findViewById(R.id.buttonChangeMarkup);
         buttonResetMarkup = findViewById(R.id.buttonResetMarkup);
+        buttonCopyInfo = findViewById(R.id.buttonCopyInfo);
         editTextChangeMark = findViewById(R.id.editTextChangeMark);
         scrollViewFullInfo = findViewById(R.id.scrollViewFullInfo);
     }
@@ -85,22 +88,28 @@ public class InformationPanelActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_information_panel);
         initView();
+
         Intent intent = getIntent();
         int idMedicinalProduct = intent.getIntExtra(EXTRA_ID_MEDICINAL_PRODUCT, 0);
         database = Database.getInstance(getApplication());
+
         Thread thread = new Thread(() -> {
-            //Достаем препарат из базы по его id
             medicinalProduct = database.medicamentsDao().getMedicinalProductById(idMedicinalProduct);
-            price = medicinalProduct.getMaximumPrice();
-            //Выводим информацию в TextView
-            handler.post(this::setDisplayStandartMarkup);
+            if (medicinalProduct != null) {
+                price = medicinalProduct.getMaximumPrice();
+                handler.post(this::setDisplayStandartMarkup);
+            }
         });
         thread.start();
 
-        //Слушатель клика по кнопке "Изменить размер надбавки"
+        setupMarkupWatcher();
+
+        buttonCopyInfo.setOnClickListener(v -> copyNameAndBarcode());
+        textView2.setOnClickListener(v -> copyNameAndBarcode());
+        textView10.setOnClickListener(v -> copyNameAndBarcode());
+
         buttonChangeMarkup.setOnClickListener(v -> {
             setDisplayClickChangeMark();
-            // Показать клавиатуру
             editTextChangeMark.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) {
@@ -108,10 +117,8 @@ public class InformationPanelActivity extends AppCompatActivity {
             }
         });
 
-        //Слушатель клика по кнопке "Вернуть надбавки по-умолчанию"
         buttonResetMarkup.setOnClickListener(v -> {
             setDisplayClickResetMark();
-            // Скрыть клавиатуру
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) {
                 imm.hideSoftInputFromWindow(editTextChangeMark.getWindowToken(), 0);
@@ -119,61 +126,117 @@ public class InformationPanelActivity extends AppCompatActivity {
         });
     }
 
-    /*
-    Метод для вывода информации в TextView с учетом локали (критично для андроида, так как в разных
-    странах по разному отображаются разделители в числах). С переопределением в зависимости от типа
-    данных
-     */
+    private void copyNameAndBarcode() {
+        if (medicinalProduct == null) {
+            return;
+        }
+        String tradeName = medicinalProduct.getTradeName() != null ? medicinalProduct.getTradeName().trim() : "";
+        String barcode = medicinalProduct.getBarcode() != null ? medicinalProduct.getBarcode().trim() : "";
+
+        String combined;
+        if (!tradeName.isEmpty() && !barcode.isEmpty()) {
+            combined = tradeName + " " + barcode;
+        } else if (!tradeName.isEmpty()) {
+            combined = tradeName;
+        } else {
+            combined = barcode;
+        }
+
+        if (combined.isEmpty()) {
+            Toast.makeText(this, R.string.nothing_to_copy, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            ClipData clip = ClipData.newPlainText("MedCat", combined);
+            clipboard.setPrimaryClip(clip);
+            Toast.makeText(this, getString(R.string.copied_toast, combined), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void setupMarkupWatcher() {
+        editTextChangeMark.addTextChangedListener(new TextWatcher() {
+            private boolean isToastShown = false;
+
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @SuppressLint("SetTextI18n")
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (price == null) {
+                    return;
+                }
+                textViewPercent.setTextColor(getResources().getColor(R.color.translucent_white_50, getTheme()));
+                String inputText = s.toString().trim();
+                if (!inputText.isEmpty()) {
+                    double inputNumber;
+                    try {
+                        inputNumber = Double.parseDouble(inputText.replace(',', '.'));
+                    } catch (NumberFormatException e) {
+                        return;
+                    }
+                    if (inputNumber < 0 || inputNumber > (MathCalculations.getWholesaleMarkup(price) * 100)) {
+                        setErrorDisplay();
+                        textViewPercent.setText(inputText + "%");
+                        textViewPercent.setTextColor(getResources().getColor(R.color.red, getTheme()));
+                        if (!isToastShown) {
+                            Toast.makeText(getApplicationContext(), "Надбавка выше допустимого значения!", Toast.LENGTH_SHORT).show();
+                            isToastShown = true;
+                        }
+                    } else {
+                        isToastShown = false;
+                        setUserMarkupCalculation(inputNumber);
+                        textViewPercent.setText(inputText + "%");
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                            scrollViewFullInfo.fullScroll(ScrollView.FOCUS_DOWN);
+                            new Handler(Looper.getMainLooper()).postDelayed(() -> scrollViewFullInfo.fullScroll(ScrollView.FOCUS_UP), 500);
+                        }, 500);
+                    }
+                } else {
+                    setDisplayStandartMarkup();
+                }
+            }
+        });
+    }
+
     private void setTextViewLocale(int stringResId, TextView textView, Double text) {
-        // Проверка на null для объекта Double
         String formattedText = (text != null)
                 ? getString(stringResId, String.format(Locale.getDefault(),
-                "<font color='#FFA500'>%.2f</font>", text))
-                : getString(stringResId, "<font color='#FF0008'>" +
+                "<font color='#FBBF24'>%.2f</font>", text))
+                : getString(stringResId, "<font color='#EF4444'>" +
                 getString(R.string.value_not_available) + "</font>");
-        textView.setText(Html.fromHtml((formattedText), Html.FROM_HTML_MODE_LEGACY));
+        textView.setText(Html.fromHtml(formattedText, Html.FROM_HTML_MODE_LEGACY));
     }
-
-//    private void setTextViewLocale(int stringResId, TextView textView, Long text) {
-//        // Проверка на null для объекта Long
-//        String formattedText = (text != null)
-//                ? getString(stringResId, String.format(Locale.getDefault(),
-//                "<font color='#C7EAF5'>%d</font>", text))
-//                : getString(stringResId, "<font color='#FF0008'>" +
-//                getString(R.string.value_not_available) + "</font>");
-//        // Устанавливаем текст в TextView
-//        textView.setText(Html.fromHtml((formattedText), Html.FROM_HTML_MODE_LEGACY));
-//    }
-
-//    private void setTextViewLocale(int stringResId, TextView textView, Integer text) {
-//        // Проверка на null для объекта Long
-//        String formattedText = (text != null)
-//                ? getString(stringResId, String.format(Locale.getDefault(),
-//                "<font color='#F6797D'>%d</font>", text))
-//                : getString(stringResId, "<font color='#FF0008'>" +
-//                getString(R.string.value_not_available) + "</font>");
-//        // Устанавливаем текст в TextView
-//        textView.setText(Html.fromHtml((formattedText), Html.FROM_HTML_MODE_LEGACY));
-//    }
 
     private void setTextViewLocale(int stringResId, TextView textView, String text) {
-        // Проверка на null или пустоту для объекта String
         String formattedText = (text != null && !text.isEmpty())
                 ? getString(stringResId, String.format(Locale.getDefault(),
-                "<font color='#C7F5D3'><i>%s</i></font>", text))
-                : getString(stringResId, "<font color='#FF0008'>" +
+                "<font color='#5EEAD4'><i>%s</i></font>", text))
+                : getString(stringResId, "<font color='#EF4444'>" +
                 getString(R.string.value_not_available) + "</font>");
-        textView.setText(Html.fromHtml((formattedText), Html.FROM_HTML_MODE_LEGACY));
+        textView.setText(Html.fromHtml(formattedText, Html.FROM_HTML_MODE_LEGACY));
     }
 
-    //Конструктор для интента данной активти
+    private void setCalcValue(TextView textView, Double value) {
+        if (value == null) {
+            textView.setText("-----");
+            return;
+        }
+        String formatted = String.format(Locale.getDefault(), "%.2f", value);
+        textView.setText(getString(R.string.price_rub_value, formatted));
+    }
+
     public static Intent newIntent(Context context, int idMedicinalProduct) {
         Intent intent = new Intent(context, InformationPanelActivity.class);
         intent.putExtra(EXTRA_ID_MEDICINAL_PRODUCT, idMedicinalProduct);
         return intent;
     }
 
-    //Метод, изменяющий видимость эелементов после клика по кнопке "Инзменить размер надбавки"
     private void setDisplayClickChangeMark() {
         textView1.setVisibility(View.GONE);
         textView3.setVisibility(View.GONE);
@@ -188,65 +251,8 @@ public class InformationPanelActivity extends AppCompatActivity {
         editTextChangeMark.setVisibility(View.VISIBLE);
         buttonChangeMarkup.setVisibility(View.INVISIBLE);
         buttonResetMarkup.setVisibility(View.VISIBLE);
-
-        //Слушатель вводимых символов в поле editChangeMark
-        editTextChangeMark.addTextChangedListener(new TextWatcher() {
-            private boolean isToastShown = false;//флаг срабатывания тоста о недопустимой надбавке
-
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                // Ничего не делаем до изменения текста
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                // Ничего не делаем во время изменения текста
-            }
-
-            @SuppressLint("SetTextI18n")
-            @Override
-            public void afterTextChanged(Editable s) {
-                textViewPercent.setTextColor(getResources().getColor(R.color.translucent_white_50, getTheme()));
-                String inputText = s.toString();
-                double inputNumber;
-                if (!inputText.isEmpty()) {
-                    // Преобразуем строку в число типа Double
-                    inputNumber = Double.parseDouble(inputText);
-                    //Проверяем, не превышает ли процент введенной пользователем надбавки допустимый
-                    if (inputNumber < 0 || inputNumber > (MathCalculations.getWholesaleMarkup(price) * 100)) {
-                        // Если выше, откатываем изменение в EditText, чтобы оно оставалось прежним
-//                        editTextChangeMark.setText("");  // Очищаем поле, можно использовать исходное значение
-                        // Показываем тост, если он еще не был показан
-                        setErrorDisplay();
-                        textViewPercent.setText(inputText + "%");
-                        textViewPercent.setTextColor(getResources().getColor(R.color.red, getTheme()));
-                        if (!isToastShown) {
-                            Toast.makeText(getApplicationContext(), "Надбавка выше допустимого значения!", Toast.LENGTH_SHORT).show();
-                            isToastShown = true;
-                        }
-                    } else {
-                        // Если значение допустимое, сбрасываем флаг
-                        isToastShown = false;
-                        //Выводим расчеты для заданной надбавки
-                        setUserMarkupCalculation(inputNumber);
-                        textViewPercent.setText(inputText + "%");
-                        // Задержка перед началом анимации
-                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                            // Прокрутка к самому низу
-                            scrollViewFullInfo.fullScroll(ScrollView.FOCUS_DOWN);
-                            // Задержка перед прокруткой обратно наверх
-                            new Handler(Looper.getMainLooper()).postDelayed(() -> scrollViewFullInfo.fullScroll(ScrollView.FOCUS_UP), 500);
-                        }, 500);  // Задержка перед началом анимации — 1 секунда
-                    }
-                    //Если пустая строка
-                } else setDisplayStandartMarkup();
-
-            }
-
-        });
     }
 
-    //Метод, изменяющий видимость эелементов после клика по кнопке "Вернуть надбавки по-умолчанию"
     private void setDisplayClickResetMark() {
         textView1.setVisibility(View.VISIBLE);
         textView3.setVisibility(View.VISIBLE);
@@ -261,14 +267,15 @@ public class InformationPanelActivity extends AppCompatActivity {
         editTextChangeMark.setVisibility(View.GONE);
         buttonChangeMarkup.setVisibility(View.VISIBLE);
         buttonResetMarkup.setVisibility(View.GONE);
-        editTextChangeMark.setText("");  // Очищаем поле, можно использовать исходное значение
+        editTextChangeMark.setText("");
         setDisplayStandartMarkup();
     }
 
-    //Метод, который выводит информацию на экран, если надбавка стандартная
     @SuppressLint("SetTextI18n")
     private void setDisplayStandartMarkup() {
-        //Выводим информацию в TextView
+        if (medicinalProduct == null) {
+            return;
+        }
         setTextViewLocale(R.string.international_name, textView1, medicinalProduct.getInternationalName());
         setTextViewLocale(R.string.trade_name, textView2, medicinalProduct.getTradeName());
         setTextViewLocale(R.string.owner, textView3, medicinalProduct.getOwner());
@@ -281,49 +288,51 @@ public class InformationPanelActivity extends AppCompatActivity {
         setTextViewLocale(R.string.barcode, textView10, medicinalProduct.getBarcode());
         setTextViewLocale(R.string.price_primary_packaging, textView11, medicinalProduct.getPricePrimaryPackaging());
         setTextViewLocale(R.string.maximum_price, textView12, price);
-        setTextViewLocale(R.string.markup_price, textView13, MathCalculations.getPriceWithMarkup(price));
-        setTextViewLocale(R.string.price_tax, textView14, MathCalculations.getPriceWithWal(MathCalculations.getPriceWithMarkup(price)));
-        setTextViewLocale(R.string.tax, textView15, MathCalculations.getWal(MathCalculations.getPriceWithMarkup(price)));
-        setTextViewLocale(R.string.markup, textView16, MathCalculations.getMarkup(price, MathCalculations.getPriceWithMarkup(price)));
-        //Получаем процент надбавки для цены препарата
-        double wholesaleMarkup = MathCalculations.getWholesaleMarkup(price) * 100;
-        //Округляем до десятых
-        double roundedWholesaleMarkup = Math.round(wholesaleMarkup * 10.0) / 10.0;
-        //Выводим в качестве подсказки большого размера
-        textViewPercent.setText(roundedWholesaleMarkup + "%");
-        textViewPercent.setTextColor(getResources().getColor(R.color.translucent_white_50, getTheme()));
 
-        // Задержка перед началом анимации
+        if (price != null) {
+            Double priceWithMarkup = MathCalculations.getPriceWithMarkup(price);
+            setCalcValue(textView13, priceWithMarkup);
+            setCalcValue(textView14, MathCalculations.getPriceWithWal(priceWithMarkup));
+            setCalcValue(textView15, MathCalculations.getWal(priceWithMarkup));
+            setCalcValue(textView16, MathCalculations.getMarkup(price, priceWithMarkup));
+
+            double wholesaleMarkup = MathCalculations.getWholesaleMarkup(price) * 100;
+            double roundedWholesaleMarkup = Math.round(wholesaleMarkup * 10.0) / 10.0;
+            textViewPercent.setText(roundedWholesaleMarkup + "%");
+            textViewPercent.setTextColor(getResources().getColor(R.color.translucent_white_50, getTheme()));
+        } else {
+            setErrorDisplay();
+            textViewPercent.setText("--%");
+        }
+
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            // Прокрутка к самому низу
             scrollViewFullInfo.fullScroll(ScrollView.FOCUS_DOWN);
-
-            // Задержка перед прокруткой обратно наверх
             new Handler(Looper.getMainLooper()).postDelayed(() -> scrollViewFullInfo.fullScroll(ScrollView.FOCUS_UP), 500);
-        }, 500);  // Задержка перед началом анимации — 1 секунда
-
+        }, 500);
     }
 
-    //Метод для вывода сообщений об ошибке в вычислениях
     private void setErrorDisplay() {
-        setTextViewLocale(R.string.markup_price, textView13, "-----");
-        setTextViewLocale(R.string.price_tax, textView14, "-----");
-        setTextViewLocale(R.string.tax, textView15, "-----");
-        setTextViewLocale(R.string.markup, textView16, "-----");
+        textView13.setText("-----");
+        textView14.setText("-----");
+        textView15.setText("-----");
+        textView16.setText("-----");
     }
-    //Очищаем EditView при снятии фокуса с активити
+
+    @Override
     protected void onPause() {
         super.onPause();
-        editTextChangeMark.setText("");  // Очищаем поле, можно использовать исходное значение
+        editTextChangeMark.setText("");
     }
 
-    //Метод для вывода расчетов для заданной вручную надбавки
     private void setUserMarkupCalculation(Double inputNumber) {
-        setTextViewLocale(R.string.markup_price, textView13, MathCalculations.getPriceWithUserMurkup(price, inputNumber));
-        setTextViewLocale(R.string.price_tax, textView14, MathCalculations.getPriceWithWal(MathCalculations.getPriceWithUserMurkup(price, inputNumber)));
-        setTextViewLocale(R.string.tax, textView15, MathCalculations.getWal(MathCalculations.getPriceWithUserMurkup(price, inputNumber)));
-        setTextViewLocale(R.string.markup, textView16, MathCalculations.getMarkup(price, MathCalculations.getPriceWithUserMurkup(price, inputNumber)));
+        if (price == null) {
+            setErrorDisplay();
+            return;
+        }
+        Double priceWithMarkup = MathCalculations.getPriceWithUserMurkup(price, inputNumber);
+        setCalcValue(textView13, priceWithMarkup);
+        setCalcValue(textView14, MathCalculations.getPriceWithWal(priceWithMarkup));
+        setCalcValue(textView15, MathCalculations.getWal(priceWithMarkup));
+        setCalcValue(textView16, MathCalculations.getMarkup(price, priceWithMarkup));
     }
 }
-
-
