@@ -205,12 +205,7 @@ public class HeadingsList extends AppCompatActivity {
     }
 
     private ColumnHeadingItem getDefaultSearchColumn() {
-        for (ColumnHeadingItem item : columnHeadingItems) {
-            if (SQL_ID2.equals(item.getSqlId())) {
-                return item;
-            }
-        }
-        return columnHeadingItems.isEmpty() ? new ColumnHeadingItem(COLUMN_HEADING2, SQL_ID2) : columnHeadingItems.get(0);
+        return new ColumnHeadingItem(COLUMN_HEADING2, SQL_ID2);
     }
 
     private void setupBackNavigation() {
@@ -317,6 +312,7 @@ public class HeadingsList extends AppCompatActivity {
     private void showHeadings() {
         isSearchMode = false;
         backPressedCallback.setEnabled(false);
+        currentSearchColumn = getDefaultSearchColumn();
 
         hideKeyboard();
         clearSearchInput();
@@ -359,6 +355,9 @@ public class HeadingsList extends AppCompatActivity {
     private void addTextToHeadings() {
         columnHeadingItems.clear();
         for (int i = 0; i < sqlIds.length; i++) {
+            if (SQL_ID2.equals(sqlIds[i])) {
+                continue;
+            }
             ColumnHeadingItem columnHeadingItem = new ColumnHeadingItem(textHeadings[i], sqlIds[i]);
             columnHeadingItems.add(columnHeadingItem);
         }

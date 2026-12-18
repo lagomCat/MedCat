@@ -1,28 +1,49 @@
 package com.bayandin.medicamentstateregister;
 
-import android.text.Spanned;
-
 public class SearchResultItem {
 
-    //Экземпляр результата поиска
-
     private final int idMedicinalProduct;
-    private final Spanned text;
+    private final String title;
+    private final String subtitle;
+    private final String price;
+    private final String packaging;
+    private final String barcode;
 
-//    public SearchResultItem(Spanned text) {
-//        this.text = text;
-//    }
-
-    public SearchResultItem(int idMedicinalProduct, Spanned text) {
+    public SearchResultItem(int idMedicinalProduct,
+                            String title,
+                            String subtitle,
+                            String price,
+                            String packaging,
+                            String barcode) {
         this.idMedicinalProduct = idMedicinalProduct;
-        this.text = text;
+        this.title = title;
+        this.subtitle = subtitle;
+        this.price = price;
+        this.packaging = packaging;
+        this.barcode = barcode;
     }
 
     public int getIdMedicinalProduct() {
         return idMedicinalProduct;
     }
 
-    public Spanned getText() {
-        return text;
+    public String getTitle() {
+        return title;
+    }
+
+    public String getSubtitle() {
+        return subtitle;
+    }
+
+    public String getPrice() {
+        return price;
+    }
+
+    public String getPackaging() {
+        return packaging;
+    }
+
+    public String getBarcode() {
+        return barcode;
     }
 }
