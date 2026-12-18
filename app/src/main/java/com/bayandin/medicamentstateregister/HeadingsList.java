@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -59,6 +60,8 @@ public class HeadingsList extends AppCompatActivity {
     private TextView textViewNumberOfFound;
     private TextView textViewHeadingSearch2;
     private TextView textViewNetworkStatus;
+    private View statusContainer;
+    private View viewStatusDot;
 
     private final ArrayList<ColumnHeadingItem> columnHeadingItems = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -115,6 +118,8 @@ public class HeadingsList extends AppCompatActivity {
         textViewNumberOfFound = findViewById(R.id.textViewNumberOfFound);
         textViewHeadingSearch2 = findViewById(R.id.textViewHeadingSearch2);
         textViewNetworkStatus = findViewById(R.id.textViewNetworkStatus);
+        statusContainer = findViewById(R.id.statusContainer);
+        viewStatusDot = findViewById(R.id.viewStatusDot);
     }
 
     @Override
@@ -149,15 +154,13 @@ public class HeadingsList extends AppCompatActivity {
 
         viewModelHeadings.getIsCorrectSheetNameLD().observe(this, isCorrectSheetNameLD -> {
             if (!isCorrectSheetNameLD) {
-                textViewNetworkStatus.setText(R.string.file_error);
-                textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.red, getTheme()));
+                updateStatusBar(R.string.file_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
             }
         });
 
         viewModelInfoDB.getIsUpdateInProgressLD().observe(this, isUpdateInProgressLD -> {
             if (isUpdateInProgressLD) {
-                textViewNetworkStatus.setText(R.string.update_in_progress);
-                textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.light_sienna, getTheme()));
+                updateStatusBar(R.string.update_in_progress, R.color.warning_amber_bg, R.color.light_sienna, R.color.warning_amber_text);
             } else {
                 setTextView(viewModelInfoDB);
             }
@@ -165,8 +168,7 @@ public class HeadingsList extends AppCompatActivity {
 
         viewModelInfoDB.isSuccessfulUpdateLD().observe(this, isSuccessfulUpdateLD -> {
             if (isSuccessfulUpdateLD) {
-                textViewNetworkStatus.setText(R.string.good_database);
-                textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.green, getTheme()));
+                updateStatusBar(R.string.good_database, R.color.app_header_bg, R.color.success_green_text, R.color.success_green_text);
             } else {
                 setTextView(viewModelInfoDB);
             }
@@ -192,7 +194,7 @@ public class HeadingsList extends AppCompatActivity {
             startActivity(intent);
         });
 
-        textViewNetworkStatus.setOnClickListener(v -> {
+        statusContainer.setOnClickListener(v -> {
             AppPreferences appPreferences = AppPreferences.getInstance(HeadingsList.this);
             appPreferences.setAutoUpdate(false);
             Intent intent = DatabaseInfo.newIntent(HeadingsList.this);
@@ -412,29 +414,30 @@ public class HeadingsList extends AppCompatActivity {
             viewModel.checkDatabaseRelevance();
             handler.post(() -> {
                 if (fileDownloader.getServerError()) {
-                    textViewNetworkStatus.setText(R.string.server_error);
-                    textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.black, getTheme()));
+                    updateStatusBar(R.string.server_error, R.color.app_header_bg, R.color.offline_gray_text, R.color.text_secondary);
                 } else if (fileDownloader.getHtmlError()) {
-                    textViewNetworkStatus.setText(R.string.html_error);
-                    textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.translucent_white_80, getTheme()));
+                    updateStatusBar(R.string.html_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
                 } else if (appPreferences.isDatabaseOutdated() && !exportData.isUpdateProgress()) {
-                    textViewNetworkStatus.setText(R.string.database_out_date);
-                    textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.red, getTheme()));
+                    updateStatusBar(R.string.database_out_date, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
                     appPreferences.setAutoUpdate(true);
                     viewModel.setSuccessfulUpdateDB(false);
                     viewModel.startExportDataService(HeadingsList.this);
                 } else if (exportData.isUpdateProgress() && appPreferences.isCorrectSheetName()) {
-                    textViewNetworkStatus.setText(R.string.update_in_progress);
-                    textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.light_sienna, getTheme()));
+                    updateStatusBar(R.string.update_in_progress, R.color.warning_amber_bg, R.color.light_sienna, R.color.warning_amber_text);
                 } else if (appPreferences.isDatabaseOutdated() && (!appPreferences.isCorrectSheetName() || appPreferences.isFileError())) {
-                    textViewNetworkStatus.setText(R.string.file_error);
-                    textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.red, getTheme()));
+                    updateStatusBar(R.string.file_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
                 } else {
-                    textViewNetworkStatus.setText(R.string.good_database);
-                    textViewNetworkStatus.setBackgroundColor(getResources().getColor(R.color.green, getTheme()));
+                    updateStatusBar(R.string.good_database, R.color.app_header_bg, R.color.success_green_text, R.color.success_green_text);
                 }
             });
         });
+    }
+
+    private void updateStatusBar(int textResId, int bgColorResId, int dotColorResId, int textColorResId) {
+        textViewNetworkStatus.setText(textResId);
+        textViewNetworkStatus.setTextColor(ContextCompat.getColor(this, textColorResId));
+        statusContainer.setBackgroundColor(ContextCompat.getColor(this, bgColorResId));
+        viewStatusDot.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, dotColorResId)));
     }
 
     @Override

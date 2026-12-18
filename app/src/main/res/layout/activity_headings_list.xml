@@ -184,34 +184,56 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <TextView
-            android:id="@+id/textViewNetworkStatus"
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/app_header_bg"
-            android:paddingStart="12dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="7dp"
-            android:text=""
-            android:textAlignment="center"
-            android:textColor="@color/white"
-            android:textSize="13sp"
-            tools:text="База данных актуальна" />
+            android:layout_height="1dp"
+            android:background="@color/surface_stroke" />
 
-        <TextView
-            android:id="@+id/textViewHeadingSearch2"
+        <LinearLayout
+            android:id="@+id/statusContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/app_header_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="14dp"
-            android:paddingTop="3dp"
+            android:paddingTop="7dp"
             android:paddingEnd="14dp"
-            android:paddingBottom="4dp"
-            android:text="@string/application_version"
-            android:textAlignment="textStart"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp" />
+            android:paddingBottom="7dp">
+
+            <View
+                android:id="@+id/viewStatusDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/bg_status_dot"
+                android:backgroundTint="@color/offline_gray_text" />
+
+            <TextView
+                android:id="@+id/textViewNetworkStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text=""
+                android:textAlignment="viewStart"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                tools:text="База данных актуальна" />
+
+            <TextView
+                android:id="@+id/textViewHeadingSearch2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="@string/application_version"
+                android:textColor="@color/text_hint"
+                android:textSize="10sp" />
+        </LinearLayout>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

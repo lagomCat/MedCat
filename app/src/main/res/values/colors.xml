@@ -35,6 +35,10 @@
     <color name="success_green_text">#86EFAC</color>
     <color name="error_red_bg">#3B181C</color>
     <color name="error_red_stroke">#DC2626</color>
+    <color name="error_red_text">#FCA5A5</color>
+    <color name="warning_amber_bg">#291F0D</color>
+    <color name="warning_amber_text">#FCD34D</color>
+    <color name="offline_gray_text">#94A3B8</color>
 
 
 
