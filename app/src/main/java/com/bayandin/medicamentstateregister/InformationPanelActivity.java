@@ -49,6 +49,7 @@ public class InformationPanelActivity extends AppCompatActivity {
     private Button buttonChangeMarkup;
     private Button buttonResetMarkup;
     private ImageButton buttonCopyInfo;
+    private ImageButton buttonBackInfo;
     private EditText editTextChangeMark;
     private ScrollView scrollViewFullInfo;
 
@@ -79,6 +80,7 @@ public class InformationPanelActivity extends AppCompatActivity {
         buttonChangeMarkup = findViewById(R.id.buttonChangeMarkup);
         buttonResetMarkup = findViewById(R.id.buttonResetMarkup);
         buttonCopyInfo = findViewById(R.id.buttonCopyInfo);
+        buttonBackInfo = findViewById(R.id.buttonBackInfo);
         editTextChangeMark = findViewById(R.id.editTextChangeMark);
         scrollViewFullInfo = findViewById(R.id.scrollViewFullInfo);
     }
@@ -104,6 +106,7 @@ public class InformationPanelActivity extends AppCompatActivity {
 
         setupMarkupWatcher();
 
+        buttonBackInfo.setOnClickListener(v -> finish());
         buttonCopyInfo.setOnClickListener(v -> copyNameAndBarcode());
         textView2.setOnClickListener(v -> copyNameAndBarcode());
         textView10.setOnClickListener(v -> copyNameAndBarcode());

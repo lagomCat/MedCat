@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">MedCat</string>
-    <string name="application_version">Version 2.3 by lagomCat</string>
+    <string name="application_version">Version 2.4 by lagomCat</string>
     <string name="main_heading">ГОСУДАРСТВЕННЫЙ РЕЕСТР ЛЕКАРСТВЕННЫХ СРЕДСТВ</string>
     <string name="button_set_bd">ВЫБРАТЬ БАЗУ ДАННЫХ</string>
     <string name="button_update_bd">ОБНОВИТЬ ДАННЫЕ</string>
