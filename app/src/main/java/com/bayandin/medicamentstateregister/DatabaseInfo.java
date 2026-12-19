@@ -383,8 +383,7 @@ public class DatabaseInfo extends AppCompatActivity {
             }
             logMessages.add(message);
             Log.d("Точка17", "Получаем сообщение в лог: " + message);
-            consoleTextView.setText(TextUtils.join("
-", logMessages));
+            consoleTextView.setText(TextUtils.join("\n", logMessages));
             consoleScrollView.post(() -> consoleScrollView.fullScroll(View.FOCUS_DOWN));
         });
     }

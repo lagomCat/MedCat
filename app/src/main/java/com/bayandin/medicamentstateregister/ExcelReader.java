@@ -314,8 +314,7 @@ public class ExcelReader {
         if (value == null) {
             return "";
         }
-        return value.replace("
-", "").replace("-", "").trim();
+        return value.replace("\n", "").replace("-", "").trim();
     }
 
     private static String formatDateCell(Object cellValue) {
