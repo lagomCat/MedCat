@@ -5,102 +5,102 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
-import android.os.Handler;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.os.IBinder;
-import android.os.Looper;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 
 public class ExportDataService extends Service {
 
-    private static boolean isRunning = false;//Флаг старта сервиса
+    public static final String CHANNEL_ID = "EXPORT_CHANNEL";
+    public static final int NOTIFICATION_ID = 1;
+    public static final String EXTRA_SKIP_RELEVANCE_CHECK = "skip_relevance_check";
+
+    private volatile boolean isRunning = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
         Log.d("Точка24", "Foreground: сервис инициализируется");
-        // Регистрируем канал уведомлений (если еще не зарегистрирован)
         createNotificationChannel();
 
-        // Создаем уведомление
-        Notification notification = new NotificationCompat.Builder(this, "EXPORT_CHANNEL")
-                .setContentTitle("Реестр цен")
-                .setContentText("Обновление базы данных...")
-                .setPriority(NotificationCompat.PRIORITY_MAX) // приоритет для фоновой работы
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.notification_updating_db))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOngoing(true)
                 .setSmallIcon(R.drawable.ic_notification)
                 .build();
 
-        // Запускаем Foreground Service
-        startForeground(1, notification);
-        Log.d("Точка225", "Foreground Worker: инициализация сервиса. Флаг = " + isRunning);
-
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+        Log.d("Точка225", "Foreground Service запущен");
     }
 
-    /**
-     * Метод для создания канала уведомлений
-     */
     private void createNotificationChannel() {
-        String channelId = "EXPORT_CHANNEL";
-        String channelName = "Обновление базы данных";
-        String channelDescription = "Уведомления для фонового обновления базы данных";
-        int importance = NotificationManager.IMPORTANCE_HIGH;
-
-        NotificationChannel channel = new NotificationChannel(channelId, channelName, importance);
+        String channelName = getString(R.string.notification_channel_name);
+        String channelDescription = getString(R.string.notification_channel_desc);
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, channelName, NotificationManager.IMPORTANCE_LOW);
         channel.setDescription(channelDescription);
 
         NotificationManager notificationManager = getSystemService(NotificationManager.class);
         if (notificationManager != null) {
             notificationManager.createNotificationChannel(channel);
-            Log.d("Точка26", "Канал уведомлений 'EXPORT_CHANNEL' успешно зарегистрирован");
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (isRunning) {
-            // Сервис уже запущен, останавливаем запуск
-            Log.d("Точка 333", "Foreground уже запущен. Отмена повторного запуска!");
+            Log.d("Точка333", "Foreground уже запущен. Пропуск повторного старта.");
             return START_NOT_STICKY;
-        } else {
-            Handler handler = new Handler(Looper.getMainLooper());
-            Log.d("Точка27", "Foreground: старт");
-            AppPreferences appPreferences = AppPreferences.getInstance(this);
-            FileDownloader fileDownloader = FileDownloader.getInstance(this);
-            // Получаем экземпляр ExportData
-            ExportData exportData = ExportData.getInstance(this);
-            exportData.setExportDataService(this); // Регистрируем ссылку на сервис в классе ExportData
+        }
 
-            Thread thread = new Thread(() -> {
-                //Если это не апдейт, инициированный главной страницей
-                if (!appPreferences.isAutoUpdate()) {
-                    //Запускаем проверку наличия нового файла на сервере
+        isRunning = true;
+        boolean skipRelevanceCheck = intent != null && intent.getBooleanExtra(EXTRA_SKIP_RELEVANCE_CHECK, false);
+
+        AppPreferences appPreferences = AppPreferences.getInstance(this);
+        FileDownloader fileDownloader = FileDownloader.getInstance(this);
+        ExportData exportData = ExportData.getInstance(this);
+        exportData.setExportDataService(this);
+
+        Thread thread = new Thread(() -> {
+            try {
+                if (!skipRelevanceCheck) {
                     fileDownloader.checkDatabaseRelevance();
                 }
-                handler.post(() -> {
-                    if (appPreferences.isDatabaseOutdated()) {
-                        Log.d("Точка28", "Foreground: вызов updateDatabase");
-                        exportData.updateDatabase();
-                    } else stopSelf();
-                });
-            });
-            thread.start();
-            isRunning = true;//Взводим флаг старта Foreground
-//                stopSelf(); // Завершаем сервис после выполнения (перенес непосредственно в ExportData)
+                if (appPreferences.isDatabaseOutdated()) {
+                    Log.d("Точка28", "Foreground: вызов updateDatabaseSync");
+                    exportData.updateDatabaseSync();
+                } else {
+                    stopSelf();
+                }
+            } catch (Exception e) {
+                Log.e("ExportDataService", "Ошибка выполнения сервиса обновления", e);
+                stopSelf();
+            }
+        }, "MedCat-Service-Worker");
+        thread.start();
 
-            return START_STICKY; // Не перезапускать сервис при уничтожении
-        }
+        return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
         isRunning = false;
-        Log.d("Точка30", "onDestroy:Foreground сервис завершен. Флаг = " + isRunning);
+        ExportData.getInstance(this).setExportDataService(null);
+        Log.d("Точка30", "onDestroy: Foreground сервис завершен.");
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        return null; // Сервис не поддерживает привязку
+        return null;
     }
 }

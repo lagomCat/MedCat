@@ -8,42 +8,36 @@ import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.Query;
 import androidx.room.RawQuery;
+import androidx.room.Transaction;
 import androidx.sqlite.db.SupportSQLiteQuery;
 
 import java.util.List;
 
 @Dao
 public interface MedicamentsDao {
-    // Метод для выполнения динамического запроса (логика формирования SQL запроса в классе, в котором вызывается данный метод
+    // Метод для выполнения динамического запроса
     @RawQuery
     List<MedicinalProduct> searchByColumn(SupportSQLiteQuery query);
-
 
     @Query("SELECT * FROM medicamentsRegister WHERE id = :id")
     MedicinalProduct getMedicinalProductById(int id);
 
-//    @Query("UPDATE medicamentsRegister " +
-//            "SET " +
-//            "barcode = REPLACE(barcode, ' ', ''), " +
-//            "quantityInPackaging = REPLACE(quantityInPackaging, ' ', ''), " +
-//            "maximumPrice = REPLACE(REPLACE(maximumPrice, ' ', ''), ',', '.'), " +
-//            "pricePrimaryPackaging = REPLACE(REPLACE(pricePrimaryPackaging, ' ', ''), ',', '.')")
-//    void repairDatabase();
-
-//    // Используем объект MedicinalProduct для обновления
-//    @Update
-//    void setRow(MedicinalProduct medicinalProduct);
+    @Query("SELECT COUNT(*) FROM medicamentsRegister")
+    int getCount();
 
     // Метод для удаления всех данных
     @Query("DELETE FROM medicamentsRegister")
-    int clearTable();  // Возвращаем количество удалённых записей
+    int clearTable();
 
     // Метод для вставки всех данных
     @Insert
-    void insertAll(List<MedicinalProduct> products);  // Простой insert
+    void insertAll(List<MedicinalProduct> products);
+
+    // Атомарная замена содержимого таблицы в одной транзакции
+    @Transaction
+    default int replaceAll(List<MedicinalProduct> products) {
+        int rowsDeleted = clearTable();
+        insertAll(products);
+        return rowsDeleted;
+    }
 }
-
-
-
-
-

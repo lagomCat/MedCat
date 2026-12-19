@@ -9,7 +9,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Process;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -65,6 +64,7 @@ public class HeadingsList extends AppCompatActivity {
 
     private final ArrayList<ColumnHeadingItem> columnHeadingItems = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService relevanceExecutor = Executors.newSingleThreadExecutor();
     private SearchResultAdapter searchResultAdapter;
     private Runnable searchRunnable;
     private static final long SEARCH_DELAY = 500; // Задержка для поискового запроса в мс
@@ -159,18 +159,18 @@ public class HeadingsList extends AppCompatActivity {
         });
 
         viewModelInfoDB.getIsUpdateInProgressLD().observe(this, isUpdateInProgressLD -> {
-            if (isUpdateInProgressLD) {
+            if (Boolean.TRUE.equals(isUpdateInProgressLD)) {
                 updateStatusBar(R.string.update_in_progress, R.color.warning_amber_bg, R.color.light_sienna, R.color.warning_amber_text);
             } else {
-                setTextView(viewModelInfoDB);
+                refreshStatusBarFromState();
             }
         });
 
         viewModelInfoDB.isSuccessfulUpdateLD().observe(this, isSuccessfulUpdateLD -> {
-            if (isSuccessfulUpdateLD) {
+            if (Boolean.TRUE.equals(isSuccessfulUpdateLD)) {
                 updateStatusBar(R.string.good_database, R.color.app_header_bg, R.color.success_green_text, R.color.success_green_text);
             } else {
-                setTextView(viewModelInfoDB);
+                refreshStatusBarFromState();
             }
         });
 
@@ -195,8 +195,6 @@ public class HeadingsList extends AppCompatActivity {
         });
 
         statusContainer.setOnClickListener(v -> {
-            AppPreferences appPreferences = AppPreferences.getInstance(HeadingsList.this);
-            appPreferences.setAutoUpdate(false);
             Intent intent = DatabaseInfo.newIntent(HeadingsList.this);
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(intent);
@@ -401,36 +399,55 @@ public class HeadingsList extends AppCompatActivity {
     }
 
     private void setTextView(DatabaseInfoViewModel viewModel) {
-        ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-            Thread thread = new Thread(r);
-            thread.setPriority(Thread.MAX_PRIORITY);
-            Process.setThreadPriority(Process.THREAD_PRIORITY_FOREGROUND);
-            return thread;
-        });
         ExportData exportData = ExportData.getInstance(getApplication());
-        FileDownloader fileDownloader = FileDownloader.getInstance(this);
+        if (exportData.isUpdateProgress()) {
+            refreshStatusBarFromState();
+            return;
+        }
         AppPreferences appPreferences = AppPreferences.getInstance(this);
-        executor.execute(() -> {
+        if (!appPreferences.isAutoUpdateEnabled()) {
+            refreshStatusBarFromState();
+            return;
+        }
+        relevanceExecutor.execute(() -> {
             viewModel.checkDatabaseRelevance();
             handler.post(() -> {
-                if (fileDownloader.getServerError()) {
-                    updateStatusBar(R.string.server_error, R.color.app_header_bg, R.color.offline_gray_text, R.color.text_secondary);
-                } else if (fileDownloader.getHtmlError()) {
-                    updateStatusBar(R.string.html_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
-                } else if (appPreferences.isDatabaseOutdated() && !exportData.isUpdateProgress()) {
-                    updateStatusBar(R.string.database_out_date, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
-                    appPreferences.setAutoUpdate(true);
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                refreshStatusBarFromState();
+                if (appPreferences.isDatabaseOutdated() && !exportData.isUpdateProgress() && appPreferences.isAutoUpdateEnabled()) {
                     viewModel.setSuccessfulUpdateDB(false);
-                    viewModel.startExportDataService(HeadingsList.this);
-                } else if (exportData.isUpdateProgress() && appPreferences.isCorrectSheetName()) {
-                    updateStatusBar(R.string.update_in_progress, R.color.warning_amber_bg, R.color.light_sienna, R.color.warning_amber_text);
-                } else if (appPreferences.isDatabaseOutdated() && (!appPreferences.isCorrectSheetName() || appPreferences.isFileError())) {
-                    updateStatusBar(R.string.file_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
-                } else {
-                    updateStatusBar(R.string.good_database, R.color.app_header_bg, R.color.success_green_text, R.color.success_green_text);
+                    viewModel.startExportDataService(HeadingsList.this, true);
                 }
             });
         });
+    }
+
+    private void refreshStatusBarFromState() {
+        ExportData exportData = ExportData.getInstance(getApplication());
+        FileDownloader fileDownloader = FileDownloader.getInstance(this);
+        AppPreferences appPreferences = AppPreferences.getInstance(this);
+
+        if (exportData.isUpdateProgress() && appPreferences.isCorrectSheetName()) {
+            updateStatusBar(R.string.update_in_progress, R.color.warning_amber_bg, R.color.light_sienna, R.color.warning_amber_text);
+        } else if (appPreferences.isDatabaseOutdated() && (!appPreferences.isCorrectSheetName() || appPreferences.isFileError())) {
+            updateStatusBar(R.string.file_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
+        } else if (fileDownloader.getServerError()) {
+            updateStatusBar(R.string.server_error, R.color.app_header_bg, R.color.offline_gray_text, R.color.text_secondary);
+        } else if (fileDownloader.getHtmlError()) {
+            updateStatusBar(R.string.html_error, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
+        } else if (appPreferences.isDatabaseOutdated()) {
+            updateStatusBar(R.string.database_out_date, R.color.error_red_bg, R.color.error_red_stroke, R.color.error_red_text);
+        } else {
+            updateStatusBar(R.string.good_database, R.color.app_header_bg, R.color.success_green_text, R.color.success_green_text);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        relevanceExecutor.shutdownNow();
     }
 
     private void updateStatusBar(int textResId, int bgColorResId, int dotColorResId, int textColorResId) {
