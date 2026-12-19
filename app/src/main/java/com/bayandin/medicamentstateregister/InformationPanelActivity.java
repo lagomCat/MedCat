@@ -16,11 +16,16 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.Locale;
 
@@ -50,8 +55,14 @@ public class InformationPanelActivity extends AppCompatActivity {
     private Button buttonResetMarkup;
     private ImageButton buttonCopyInfo;
     private ImageButton buttonBackInfo;
+    private ImageButton buttonMarkupSettings;
     private EditText editTextChangeMark;
     private ScrollView scrollViewFullInfo;
+
+    private LinearLayout topBannerContainer;
+    private ImageView topBannerIcon;
+    private TextView topBannerText;
+    private final Runnable hideBannerRunnable = this::hideTopBanner;
 
     private static Double price;
 
@@ -81,8 +92,13 @@ public class InformationPanelActivity extends AppCompatActivity {
         buttonResetMarkup = findViewById(R.id.buttonResetMarkup);
         buttonCopyInfo = findViewById(R.id.buttonCopyInfo);
         buttonBackInfo = findViewById(R.id.buttonBackInfo);
+        buttonMarkupSettings = findViewById(R.id.buttonMarkupSettings);
         editTextChangeMark = findViewById(R.id.editTextChangeMark);
         scrollViewFullInfo = findViewById(R.id.scrollViewFullInfo);
+
+        topBannerContainer = findViewById(R.id.topBannerContainer);
+        topBannerIcon = findViewById(R.id.topBannerIcon);
+        topBannerText = findViewById(R.id.topBannerText);
     }
 
     @Override
@@ -108,6 +124,9 @@ public class InformationPanelActivity extends AppCompatActivity {
 
         buttonBackInfo.setOnClickListener(v -> finish());
         buttonCopyInfo.setOnClickListener(v -> copyNameAndBarcode());
+        if (buttonMarkupSettings != null) {
+            buttonMarkupSettings.setOnClickListener(v -> showMarkupSettingsDialog());
+        }
         textView2.setOnClickListener(v -> copyNameAndBarcode());
         textView10.setOnClickListener(v -> copyNameAndBarcode());
 
@@ -146,7 +165,7 @@ public class InformationPanelActivity extends AppCompatActivity {
         }
 
         if (combined.isEmpty()) {
-            Toast.makeText(this, R.string.nothing_to_copy, Toast.LENGTH_SHORT).show();
+            showTopBanner(getString(R.string.nothing_to_copy), false);
             return;
         }
 
@@ -154,14 +173,58 @@ public class InformationPanelActivity extends AppCompatActivity {
         if (clipboard != null) {
             ClipData clip = ClipData.newPlainText("MedCat", combined);
             clipboard.setPrimaryClip(clip);
-            Toast.makeText(this, getString(R.string.copied_toast, combined), Toast.LENGTH_SHORT).show();
+            showTopBanner(getString(R.string.copied_toast, combined), true);
         }
+    }
+
+    private void showTopBanner(String message, boolean isSuccess) {
+        if (topBannerContainer == null || topBannerText == null) {
+            return;
+        }
+        handler.removeCallbacks(hideBannerRunnable);
+        topBannerText.setText(message);
+
+        if (isSuccess) {
+            topBannerContainer.setBackgroundResource(R.drawable.bg_top_banner_success);
+            topBannerIcon.setImageResource(R.drawable.ic_check_circle);
+            topBannerIcon.setColorFilter(ContextCompat.getColor(this, R.color.accent_teal_light));
+        } else {
+            topBannerContainer.setBackgroundResource(R.drawable.bg_top_banner_error);
+            topBannerIcon.setImageResource(R.drawable.ic_warning_circle);
+            topBannerIcon.setColorFilter(ContextCompat.getColor(this, R.color.red));
+        }
+
+        if (topBannerContainer.getVisibility() != View.VISIBLE) {
+            topBannerContainer.setAlpha(0f);
+            topBannerContainer.setTranslationY(-40f);
+            topBannerContainer.setVisibility(View.VISIBLE);
+            topBannerContainer.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(220)
+                    .start();
+        }
+
+        handler.postDelayed(hideBannerRunnable, 3000);
+    }
+
+    private void hideTopBanner() {
+        if (topBannerContainer == null || topBannerContainer.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        topBannerContainer.animate()
+                .alpha(0f)
+                .translationY(-40f)
+                .setDuration(200)
+                .withEndAction(() -> {
+                    topBannerContainer.setVisibility(View.GONE);
+                    topBannerContainer.setTranslationY(0f);
+                })
+                .start();
     }
 
     private void setupMarkupWatcher() {
         editTextChangeMark.addTextChangedListener(new TextWatcher() {
-            private boolean isToastShown = false;
-
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
 
@@ -183,16 +246,14 @@ public class InformationPanelActivity extends AppCompatActivity {
                     } catch (NumberFormatException e) {
                         return;
                     }
-                    if (inputNumber < 0 || inputNumber > (MathCalculations.getWholesaleMarkup(price) * 100)) {
+                    double maxAllowedMarkup = MathCalculations.getWholesaleMarkup(InformationPanelActivity.this, price) * 100;
+                    if (inputNumber < 0 || inputNumber > maxAllowedMarkup) {
                         setErrorDisplay();
                         textViewPercent.setText(inputText + "%");
                         textViewPercent.setTextColor(getResources().getColor(R.color.red, getTheme()));
-                        if (!isToastShown) {
-                            Toast.makeText(getApplicationContext(), "Надбавка выше допустимого значения!", Toast.LENGTH_SHORT).show();
-                            isToastShown = true;
-                        }
+                        showTopBanner(getString(R.string.markup_exceeded_banner, maxAllowedMarkup), false);
                     } else {
-                        isToastShown = false;
+                        hideTopBanner();
                         setUserMarkupCalculation(inputNumber);
                         textViewPercent.setText(inputText + "%");
                         new Handler(Looper.getMainLooper()).postDelayed(() -> {
@@ -201,6 +262,7 @@ public class InformationPanelActivity extends AppCompatActivity {
                         }, 500);
                     }
                 } else {
+                    hideTopBanner();
                     setDisplayStandartMarkup();
                 }
             }
@@ -293,13 +355,13 @@ public class InformationPanelActivity extends AppCompatActivity {
         setTextViewLocale(R.string.maximum_price, textView12, price);
 
         if (price != null) {
-            Double priceWithMarkup = MathCalculations.getPriceWithMarkup(price);
+            Double priceWithMarkup = MathCalculations.getPriceWithMarkup(this, price);
             setCalcValue(textView13, priceWithMarkup);
             setCalcValue(textView14, MathCalculations.getPriceWithWal(priceWithMarkup));
             setCalcValue(textView15, MathCalculations.getWal(priceWithMarkup));
             setCalcValue(textView16, MathCalculations.getMarkup(price, priceWithMarkup));
 
-            double wholesaleMarkup = MathCalculations.getWholesaleMarkup(price) * 100;
+            double wholesaleMarkup = MathCalculations.getWholesaleMarkup(this, price) * 100;
             double roundedWholesaleMarkup = Math.round(wholesaleMarkup * 10.0) / 10.0;
             textViewPercent.setText(roundedWholesaleMarkup + "%");
             textViewPercent.setTextColor(getResources().getColor(R.color.translucent_white_50, getTheme()));
@@ -321,9 +383,67 @@ public class InformationPanelActivity extends AppCompatActivity {
         textView16.setText("-----");
     }
 
+    private void showMarkupSettingsDialog() {
+        AppPreferences prefs = AppPreferences.getInstance(this);
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_markup_settings, null);
+        dialog.setContentView(dialogView);
+
+        TextInputEditText editUnder100 = dialogView.findViewById(R.id.editMarkupUnder100);
+        TextInputEditText edit100To500 = dialogView.findViewById(R.id.editMarkup100To500);
+        TextInputEditText editOver500 = dialogView.findViewById(R.id.editMarkupOver500);
+        Button btnSave = dialogView.findViewById(R.id.btnSaveMarkupSettings);
+        Button btnReset = dialogView.findViewById(R.id.btnResetDefaultMarkup);
+
+        editUnder100.setText(String.format(Locale.US, "%.1f", prefs.getMarkupUnder100()));
+        edit100To500.setText(String.format(Locale.US, "%.1f", prefs.getMarkup100To500()));
+        editOver500.setText(String.format(Locale.US, "%.1f", prefs.getMarkupOver500()));
+
+        btnReset.setOnClickListener(v -> {
+            editUnder100.setText(String.format(Locale.US, "%.1f", AppPreferences.DEFAULT_MARKUP_UNDER_100));
+            edit100To500.setText(String.format(Locale.US, "%.1f", AppPreferences.DEFAULT_MARKUP_100_TO_500));
+            editOver500.setText(String.format(Locale.US, "%.1f", AppPreferences.DEFAULT_MARKUP_OVER_500));
+        });
+
+        btnSave.setOnClickListener(v -> {
+            try {
+                String val1Str = editUnder100.getText() != null ? editUnder100.getText().toString().trim().replace(',', '.') : "";
+                String val2Str = edit100To500.getText() != null ? edit100To500.getText().toString().trim().replace(',', '.') : "";
+                String val3Str = editOver500.getText() != null ? editOver500.getText().toString().trim().replace(',', '.') : "";
+
+                double val1 = Double.parseDouble(val1Str);
+                double val2 = Double.parseDouble(val2Str);
+                double val3 = Double.parseDouble(val3Str);
+
+                if (val1 < 0 || val2 < 0 || val3 < 0) {
+                    showTopBanner(getString(R.string.markup_settings_invalid_input), false);
+                    return;
+                }
+
+                prefs.setMarkupUnder100(val1);
+                prefs.setMarkup100To500(val2);
+                prefs.setMarkupOver500(val3);
+
+                dialog.dismiss();
+                showTopBanner(getString(R.string.markup_settings_saved_toast), true);
+
+                if (editTextChangeMark.getVisibility() == View.VISIBLE && !editTextChangeMark.getText().toString().trim().isEmpty()) {
+                    editTextChangeMark.setText(editTextChangeMark.getText().toString());
+                } else {
+                    setDisplayStandartMarkup();
+                }
+            } catch (Exception e) {
+                showTopBanner(getString(R.string.markup_settings_invalid_input), false);
+            }
+        });
+
+        dialog.show();
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        handler.removeCallbacks(hideBannerRunnable);
         editTextChangeMark.setText("");
     }
 

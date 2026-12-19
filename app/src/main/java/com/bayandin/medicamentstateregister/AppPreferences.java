@@ -28,6 +28,14 @@ public class AppPreferences {
     private static final String KEY_LAST_CHECK_TIME = "last_check_time";
     private static final String KEY_LAST_CHECK_STATUS = "last_check_status";
 
+    public static final String KEY_MARKUP_UNDER_100 = "markup_under_100";
+    public static final String KEY_MARKUP_100_TO_500 = "markup_100_to_500";
+    public static final String KEY_MARKUP_OVER_500 = "markup_over_500";
+
+    public static final double DEFAULT_MARKUP_UNDER_100 = 17.0;
+    public static final double DEFAULT_MARKUP_100_TO_500 = 16.0;
+    public static final double DEFAULT_MARKUP_OVER_500 = 14.0;
+
     public static final int DEFAULT_UPDATE_INTERVAL_HOURS = 24;
 
     private final MutableLiveData<Boolean> isCorrectSheetNameLD = new MutableLiveData<>();
@@ -174,5 +182,37 @@ public class AppPreferences {
 
     public boolean isDatabaseOutdated() {
         return sharedPreferences.getBoolean(KEY_DATABASE_OUTDATED, false);
+    }
+
+    public double getMarkupUnder100() {
+        return Double.longBitsToDouble(sharedPreferences.getLong(KEY_MARKUP_UNDER_100, Double.doubleToLongBits(DEFAULT_MARKUP_UNDER_100)));
+    }
+
+    public void setMarkupUnder100(double percent) {
+        sharedPreferences.edit().putLong(KEY_MARKUP_UNDER_100, Double.doubleToLongBits(percent)).apply();
+    }
+
+    public double getMarkup100To500() {
+        return Double.longBitsToDouble(sharedPreferences.getLong(KEY_MARKUP_100_TO_500, Double.doubleToLongBits(DEFAULT_MARKUP_100_TO_500)));
+    }
+
+    public void setMarkup100To500(double percent) {
+        sharedPreferences.edit().putLong(KEY_MARKUP_100_TO_500, Double.doubleToLongBits(percent)).apply();
+    }
+
+    public double getMarkupOver500() {
+        return Double.longBitsToDouble(sharedPreferences.getLong(KEY_MARKUP_OVER_500, Double.doubleToLongBits(DEFAULT_MARKUP_OVER_500)));
+    }
+
+    public void setMarkupOver500(double percent) {
+        sharedPreferences.edit().putLong(KEY_MARKUP_OVER_500, Double.doubleToLongBits(percent)).apply();
+    }
+
+    public void resetMarkupsToDefault() {
+        sharedPreferences.edit()
+                .putLong(KEY_MARKUP_UNDER_100, Double.doubleToLongBits(DEFAULT_MARKUP_UNDER_100))
+                .putLong(KEY_MARKUP_100_TO_500, Double.doubleToLongBits(DEFAULT_MARKUP_100_TO_500))
+                .putLong(KEY_MARKUP_OVER_500, Double.doubleToLongBits(DEFAULT_MARKUP_OVER_500))
+                .apply();
     }
 }

@@ -39,11 +39,23 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/drag_full_information"
             android:textColor="@color/text_primary"
-            android:textSize="19sp"
+            android:textSize="18sp"
             android:textStyle="bold"
             tools:text="Информация о препарате" />
+
+        <ImageButton
+            android:id="@+id/buttonMarkupSettings"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/markup_settings_button_desc"
+            android:src="@drawable/ic_settings"
+            app:tint="@color/text_secondary" />
 
         <ImageButton
             android:id="@+id/buttonCopyInfo"
@@ -53,6 +65,48 @@
             android:contentDescription="@string/copy_name_barcode"
             android:src="@drawable/ic_content_copy"
             app:tint="@color/accent_teal_light" />
+    </LinearLayout>
+
+    <!-- Плавающий верхний баннер уведомлений (не перекрывается клавиатурой) -->
+    <LinearLayout
+        android:id="@+id/topBannerContainer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="14dp"
+        android:background="@drawable/bg_top_banner_success"
+        android:elevation="24dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/topBarInfo"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/topBannerIcon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_check_circle"
+            app:tint="@color/accent_teal_light" />
+
+        <TextView
+            android:id="@+id/topBannerText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            tools:text="Скопировано: Парацетамол 4607003240011" />
     </LinearLayout>
 
     <ScrollView

@@ -59,6 +59,17 @@
     <string name="copy_name_barcode">Копировать название и штрихкод</string>
     <string name="copied_toast">Скопировано: %1$s</string>
     <string name="nothing_to_copy">Нет данных для копирования</string>
+    <string name="markup_settings_title">Настройка предельных надбавок</string>
+    <string name="markup_settings_desc">Укажите предельный размер оптовой надбавки (в %) для каждой ценовой группы ЖНВЛП вашего региона</string>
+    <string name="markup_under_100_label">До 100 руб. включительно (%%):</string>
+    <string name="markup_100_to_500_label">От 100 до 500 руб. включительно (%%):</string>
+    <string name="markup_over_500_label">Свыше 500 руб. (%%):</string>
+    <string name="markup_settings_save">Сохранить</string>
+    <string name="markup_settings_reset_default">Сбросить по умолчанию (Урал)</string>
+    <string name="markup_settings_saved_toast">Настройки надбавок сохранены</string>
+    <string name="markup_settings_invalid_input">Введите корректные положительные числа</string>
+    <string name="markup_exceeded_banner">Надбавка выше допустимого значения (%1$.1f%%)!</string>
+    <string name="markup_settings_button_desc">Настройки надбавок</string>
     <string name="calc_markup_price_label">Цена с надбавкой без НДС</string>
     <string name="calc_price_tax_label">Цена с надбавкой и НДС</string>
     <string name="calc_tax_label">Сумма НДС</string>
